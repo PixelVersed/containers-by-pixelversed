@@ -1,0 +1,49 @@
+FROM debian:12
+
+SHELL ["/bin/bash", "-c"]
+
+# update system
+RUN apt-get update -y && apt-get upgrade -y
+
+# Install Flutter dependencies
+RUN apt-get install -y curl git unzip xz-utils zip libglu1-mesa default-jdk
+# Flutter android dependencies
+RUN apt-get install -y libc6:amd64 libstdc++6:amd64 lib32z1 libbz2-1.0:amd64
+
+# Prepare Android directories and system variables
+RUN mkdir -p /Android/sdk
+ENV ANDROID_SDK_ROOT /Android/sdk
+RUN mkdir -p .android && touch .android/repositories.cfg
+
+# Set up Android SDK
+ENV PATH "$PATH:/Android/sdk/cmdline-tools/latest/bin"
+ENV PATH "$PATH:/Android/sdk/platform-tools"
+ENV PATH "$PATH:/development/flutter/bin"
+
+RUN curl -fsSL -o sdk-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+RUN unzip sdk-tools.zip && rm sdk-tools.zip
+RUN mkdir /Android/sdk/cmdline-tools && mv cmdline-tools /Android/sdk/cmdline-tools/latest
+RUN yes | sdkmanager --licenses && sdkmanager "build-tools;36.0.0" "platform-tools" "platforms;android-36" "sources;android-36"
+
+# Download flutter
+RUN curl -fsSL -o /tmp/flutter_linux_3.32.0-stable.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.32.0-stable.tar.xz"
+RUN mkdir /development && tar -xf /tmp/flutter_linux_3.32.0-stable.tar.xz -C /development/
+RUN git config --global --add safe.directory /development/flutter
+RUN flutter --disable-analytics && yes | flutter doctor --android-licenses
+RUN flutter upgrade
+
+# to remove the flutter warning when running as root
+RUN touch touch /.dockerenv
+
+# Uncomment the lines below to enable ssh if that's how you want to work
+
+# # Open SSH
+# RUN apt-get install -y openssh-server && mkdir /var/run/sshd
+# RUN echo 'root:1234' | chpasswd
+# # RUN sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config && echo 'Port 22' > /etc/ssh/sshd_config
+# RUN sed -i 's/^#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
+# RUN ssh-keygen -A
+# EXPOSE 22
+
+# # ENTRYPOINT [ "/usr/sbin/sshd", "-D", "-e" ]
+# CMD ["/usr/sbin/sshd", "-D", "-e"]
